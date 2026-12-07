@@ -71,14 +71,16 @@ Steps:
   | Method          | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
   | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | Manual creation | Create a .txt file, place it at any sub-folder with any suitable nested folder level in `manual-cases/` folder.<br>Its name presents the target test case name. Ex: manual-cases/orders/create-order.txt.<br><br>**Ensure** that the body of the .txt file must exactly match with above template.                                                                                                                                                                                                                          |
-  | From template   | Use command `npm run case:tempalte [TEST_CASE_NAME].txt` to generate the templated test case.<br>Fill in data as instructed in the file.<br><br>(Replace TEST_CASE_NAME with a real name for the target test case)                                                                                                                                                                                                                                                                                                          |
+  | From template   | Use command `npm run case:template -- orders/create-order.txt` to generate the templated test case.<br>Fill in data as instructed in the file.<br><br>(Use a path relative to `manual-cases/`)                                                                                                                                                                                                                                                                                                          |
   | With AI         | Start with any supported AI coding agent by `draft-case` command:<br>- Claude / Github Copilot: `/draft-case [TEST_CASE_ID] : [TEST_CASE_TITLE] [DESCRIPTION]`<br>- CodeX: `$draft-case [TEST_CASE_ID] : [TEST_CASE_TITLE] [DESCRIPTION]`<br><br>Then, collaborate with AI in the chat session to construct the test case<br><br>(Replace TEST_CASE_ID with any unique ID for the target test case, TEST_CASE_TITLE with a dedicated title, DESCRIPTION with some first insight about the target test case with test steps) |
 
 - Send `ingest-txt` to any supported AI coding agent:
-  - Claude / Github Copilot: `/ingest-txt [.TXT_FILE_NAME]`
-  - CodeX: `ingest-txt [.TXT_FILE_NAME]`
+  - Claude / Github Copilot: `/ingest-txt manual-cases/orders/create-order.txt`
+  - CodeX: `$ingest-txt manual-cases/orders/create-order.txt`
 
   It will automatically check if this manual test case is ingestable, report possible issue(s). If a valid case needs reformating, it will preserves the case's meantin and ask about missing information. When everything is fine, it directly normalise them into canonical spec, checking for validity of the spec .md file, then suggest next action.
+
+  The importer mirrors each feature folder in the output. For example, `manual-cases/orders/payment/checkout.txt` produces specs in `specs/local/orders/payment/`. Pass a folder such as `manual-cases/orders` to import every TXT file in that subtree.
 
 #### For manual test cases stored in TestRail:
 
@@ -168,7 +170,7 @@ npm run ai:check -- --harness copilot
 
 | Path                      | Purpose                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------ |
-| `manual-cases/`           | Local TXT files, saved directly in this folder.                                      |
+| `manual-cases/`           | Local TXT files grouped by feature folders.                                      |
 | `specs/{local,testrail}/` | Canonical Markdown specs and analysis status, one file per case.                     |
 | `tests/{ui,api,e2e}/`     | Generated or maintained application tests.                                           |
 | `tests/setup/`, `.auth/`  | Application login setup code and generated local session files.                      |

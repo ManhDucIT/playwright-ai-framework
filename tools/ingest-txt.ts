@@ -1,16 +1,24 @@
-/** Convert local .txt cases directly under manual-cases/ into canonical specs. */
+/** Convert local .txt cases into canonical specs, preserving their feature folders. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { ID_PATTERN, findSpecFile, listFiles, parseSpec, writeSpec } from './lib/spec';
-import { generatedCaseId, parseTxtCases, rawToSpec, requireManualCasePath } from './lib/txt-parser';
+import {
+  generatedCaseId,
+  parseTxtCases,
+  rawToSpec,
+  requireManualCaseLocation,
+  requireManualCasePath,
+} from './lib/txt-parser';
 
 const manualRoot = path.resolve('manual-cases');
 const output = 'specs/local';
 
 function listInputFiles(input: string): string[] {
-  const absolute = path.resolve(input);
-  if (absolute === manualRoot) return listFiles(absolute, '.txt');
+  const absolute = requireManualCaseLocation(input);
+  if (absolute === manualRoot || fs.statSync(absolute, { throwIfNoEntry: false })?.isDirectory()) {
+    return listFiles(absolute, '.txt');
+  }
   const file = requireManualCasePath(input);
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
     throw new Error(`Manual case file not found: ${input}`);
@@ -24,24 +32,22 @@ function main(): void {
     options: { check: { type: 'boolean' }, force: { type: 'boolean' } },
   });
   const files = [...new Set((positionals.length ? positionals : ['manual-cases']).flatMap(listInputFiles))];
-  if (!files.length) throw new Error('No .txt files found directly in manual-cases/.');
+  if (!files.length) throw new Error('No .txt files found in the selected manual-cases paths.');
 
   // Validate every path before reading cases or writing specs.
-  const realManualRoot = path.join(fs.realpathSync(process.cwd()), 'manual-cases');
   const sources = files.map((file) => {
     const source = path.relative(process.cwd(), file).split(path.sep).join('/');
     requireManualCasePath(source);
-    if (fs.realpathSync(file) !== path.join(realManualRoot, path.basename(file))) {
-      throw new Error(`Manual case path "${source}" must resolve directly inside manual-cases/.`);
-    }
-    return { file, source };
+    requireManualCaseLocation(file);
+    const subdirectory = path.relative(manualRoot, path.dirname(file)) || undefined;
+    return { file, source, subdirectory };
   });
   const specsById = new Map<string, { source: string }>();
   const legacySpecs = listFiles(output, '.md')
     .map((file) => parseSpec(fs.readFileSync(file, 'utf8')))
     .filter(({ source_ref }) => source_ref?.startsWith('manual-cases/local/') && !fs.existsSync(source_ref));
 
-  const imports = sources.flatMap(({ file, source }) => {
+  const imports = sources.flatMap(({ file, source, subdirectory }) => {
     const cases = parseTxtCases(fs.readFileSync(file, 'utf8'));
     if (!cases.length) throw new Error(`${source}: no cases found. Start each case with "# [ID:] Title".`);
     return cases.map((raw, index) => {
@@ -53,6 +59,7 @@ function main(): void {
         const matches = legacySpecs.filter(
           ({ id, source_ref }) =>
             source_ref &&
+            !subdirectory &&
             path.basename(source_ref) === path.basename(source) &&
             (id === oldId || id === generatedCaseId(source_ref, index)),
         );
@@ -79,12 +86,12 @@ function main(): void {
           `Case ID ${spec.id} already belongs to ${existing.source_ref}. Use a unique ID in ${source}.`,
         );
       }
-      return spec;
+      return { spec, subdirectory };
     });
   });
 
   if (values.check) {
-    for (const spec of imports) {
+    for (const { spec } of imports) {
       console.log(`${spec.id}: ${spec.open_questions.length} open question(s)`);
       for (const question of spec.open_questions) console.log(`- ${question}`);
     }
@@ -93,8 +100,8 @@ function main(): void {
 
   let written = 0;
   let skipped = 0;
-  for (const spec of imports) {
-    const result = writeSpec(output, spec, values.force);
+  for (const { spec, subdirectory } of imports) {
+    const result = writeSpec(output, spec, values.force, subdirectory);
     if (result.result === 'written') {
       written++;
       const flag = spec.open_questions.length ? `  (${spec.open_questions.length} open question(s))` : '';

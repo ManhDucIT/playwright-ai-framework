@@ -64,22 +64,33 @@ test('ingest imports flat local files, assigns IDs, and deduplicates overlapping
   expect(fs.existsSync(path.join(cwd, 'specs/testrail'))).toBe(false);
 });
 
-test('ingest rejects nested and external files before writing any spec', ({}, info) => {
+test('ingest mirrors nested folders and rejects external inputs before writing any spec', ({}, info) => {
   const cwd = info.outputPath('workspace');
   const allowed = 'manual-cases/login.txt';
-  const nested = 'manual-cases/local/Auth/login.txt';
+  const nested = 'manual-cases/Auth/Sign in/login.txt';
+  const other = 'manual-cases/Auth/Reset/login.txt';
   const external = 'external/login.txt';
   const steps = '\nSteps:\n1. Submit => Confirmed\n';
   save(cwd, allowed, `# TC-LOGIN-001: Local login${steps}`);
-  save(cwd, nested, `# TC-LOGIN-002: Nested login${steps}`);
+  save(cwd, nested, `# Nested login${steps}`);
+  save(cwd, other, `# Reset login${steps}`);
   save(cwd, external, `# TC-LOGIN-003: External login${steps}`);
-  for (const args of [[], [allowed, nested], [path.dirname(nested)], [external]]) {
+  for (const args of [[allowed, external], ['external']]) {
     const result = runTool(cwd, 'ingest-txt', ...args);
     expect(result.status).toBe(1);
     expect(result.text).toContain(`Invalid manual case path "${args.at(-1) ?? nested}"`);
     expect(fs.existsSync(path.join(cwd, 'specs'))).toBe(false);
   }
-  expect(runTool(cwd, 'ingest-txt', allowed).status).toBe(0);
+  const id = generatedCaseId(nested, 0);
+  const specPath = path.join(cwd, `specs/local/Auth/Sign in/${id}-nested-login.md`);
+  expect(runTool(cwd, 'ingest-txt', path.dirname(nested)).status).toBe(0);
+  expect(parseSpec(fs.readFileSync(specPath, 'utf8'))).toMatchObject({ source_ref: nested, id });
+  expect(fs.existsSync(path.join(cwd, 'specs/local/TC-LOGIN-001-local-login.md'))).toBe(false);
+  expect(runTool(cwd, 'ingest-txt').status).toBe(0);
+  expect(
+    fs.existsSync(path.join(cwd, `specs/local/Auth/Reset/${generatedCaseId(other, 0)}-reset-login.md`)),
+  ).toBe(true);
+  expect(fs.existsSync(path.join(cwd, 'specs/local/TC-LOGIN-001-local-login.md'))).toBe(true);
 });
 
 test('ingest rejects TestRail IDs and duplicate local IDs before writing', ({}, info) => {
@@ -119,11 +130,11 @@ test('ingest reuses the generated ID for a flattened legacy case and preserves r
   expect(fs.readFileSync(path.join(cwd, reviewed), 'utf8')).toBe(reviewedContent);
 });
 
-test('case template creates flat input, protects existing files, and supports a dry validation', ({}, info) => {
+test('case template creates nested input, protects existing files, and supports a dry validation', ({}, info) => {
   const cwd = info.outputPath('workspace');
   fs.mkdirSync(cwd, { recursive: true });
-  const input = 'manual-cases/login.txt';
-  expect(runTool(cwd, 'case-template', 'login').status).toBe(0);
+  const input = 'manual-cases/auth/login/valid.txt';
+  expect(runTool(cwd, 'case-template', 'auth/login/valid').status).toBe(0);
   const generated = fs.readFileSync(path.join(cwd, input), 'utf8');
   expect(generated).toBe(`# <ID : Title>
 Type: <ui | api | hybrid>
@@ -134,8 +145,9 @@ Preconditions:
 Steps:
 1. <Action> => <Expected result>
 `);
-  expect(runTool(cwd, 'case-template', 'login.txt').text).toContain('File already exists');
-  expect(runTool(cwd, 'case-template', 'nested/login.txt').status).toBe(1);
+  expect(runTool(cwd, 'case-template', 'auth/login/valid.txt').text).toContain('File already exists');
+  expect(runTool(cwd, 'case-template', '../external/login.txt').status).toBe(1);
+  expect(fs.existsSync(path.join(cwd, 'external'))).toBe(false);
   expect(runTool(cwd, 'ingest-txt', input).text).toContain('Unfilled template');
   save(
     cwd,
@@ -151,7 +163,9 @@ Steps:
   expect(check.text).toContain('0 open question(s)');
   expect(fs.existsSync(path.join(cwd, 'specs'))).toBe(false);
   expect(runTool(cwd, 'ingest-txt', input).status).toBe(0);
-  const spec = parseSpec(fs.readFileSync(path.join(cwd, 'specs/local/TC-LOGIN-001-sign-in.md'), 'utf8'));
+  const spec = parseSpec(
+    fs.readFileSync(path.join(cwd, 'specs/local/auth/login/TC-LOGIN-001-sign-in.md'), 'utf8'),
+  );
   expect(spec.priority).toBe('medium');
   expect(spec.tags).toEqual([]);
   expect(spec.ui_sites).toBeUndefined();

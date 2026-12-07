@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { siteKey } from '../../src/core/ui-targets';
-import { detectOpenQuestions, slugify, type CanonicalSpec, type Step } from './spec';
+import { detectOpenQuestions, isPathInside, slugify, type CanonicalSpec, type Step } from './spec';
 
 const HEADER = /^#\s+(?:((?:C\d+)|(?:[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+))\s*[:\-–—]\s*)?(.+?)\s*$/;
 const KV = /^(id|title|priority|tags|type|ui[ -]sites|preconditions?|steps?|notes?)\s*:\s*(.*)$/i;
@@ -113,10 +114,26 @@ export function parseTxtCases(text: string): RawCase[] {
 
 export function requireManualCasePath(input: string): string {
   const absolute = path.resolve(input);
-  if (path.dirname(absolute) !== path.resolve('manual-cases') || path.extname(absolute) !== '.txt') {
-    throw new Error(`Invalid manual case path "${input}". Put local .txt files directly in manual-cases/.`);
+  if (!isPathInside(path.resolve('manual-cases'), absolute) || path.extname(absolute) !== '.txt') {
+    throw new Error(`Invalid manual case path "${input}". Put local .txt files under manual-cases/.`);
   }
   return absolute;
+}
+
+/** Validate the existing path components before reading or creating files. */
+export function requireManualCaseLocation(input: string): string {
+  const absolute = path.resolve(input);
+  const relative = path.relative(process.cwd(), absolute);
+  const root = path.resolve('manual-cases');
+  if (isPathInside(root, absolute)) {
+    let existing = absolute;
+    while (fs.lstatSync(existing, { throwIfNoEntry: false }) === undefined) {
+      existing = path.dirname(existing);
+    }
+    const expected = path.resolve(fs.realpathSync(process.cwd()), path.relative(process.cwd(), existing));
+    if (!fs.lstatSync(existing).isSymbolicLink() && fs.realpathSync(existing) === expected) return absolute;
+  }
+  throw new Error(`Invalid manual case path "${relative}". Use a real path under manual-cases/.`);
 }
 
 export const manualCaseTemplate = `# ${titlePlaceholder}
