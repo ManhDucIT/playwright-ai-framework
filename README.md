@@ -152,6 +152,10 @@ What it does?
   npm run auth:prepare -- tests/setup/[SITE].setup.ts
   ```
 
+## Draft manual cases from a feature
+
+Use `$draft-from-feature <URL>` in Codex to study requirements and draft local manual TXT cases. Each project can enable Jira, Confluence, GitHub or GitLab in any combination. See [feature drafting setup and workflow](docs/FEATURE-DRAFTS.md).
+
 ## Generated AI files
 
 `ai/` is the versioned source maintained for `ai:sync`. During normal work, assistants read their auto-generated copies.

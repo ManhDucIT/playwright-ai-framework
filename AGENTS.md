@@ -68,7 +68,7 @@ When a workflow or role names a supporting skill, read its guide for your runtim
 ## Workflows (invoke by name)
 
 In Claude Code and GitHub Copilot chat, use `/automate C1234`. In Codex chat, use `$automate C1234`. Use the same command prefix when suggesting a follow-up workflow in chat.
-`pull-testrail`, `draft-case`, `ingest-txt`, `analyze`, `setup-auth`, `automate`, `explore`, `api-from-spec`, `review`, `heal`, `push-results`, `coverage`.
+`pull-testrail`, `draft-case`, `draft-from-feature`, `ingest-txt`, `analyze`, `setup-auth`, `automate`, `explore`, `api-from-spec`, `review`, `heal`, `push-results`, `coverage`.
 If your runtime has no sub-agent support, read its generated role instructions and perform each role yourself in sequence.
 
 ## Definition of done

@@ -23,3 +23,7 @@ reports/*
 *.log
 .DS_Store
 src/api/generated/
+
+# Local feature source configuration and research dossiers
+/feature-sources.json
+/.feature-drafts/

@@ -1,0 +1,24 @@
+{
+  "jira": {
+    "baseUrl": "https://example.atlassian.net",
+    "mcp": "atlassian",
+    "projects": ["APP"]
+  },
+  "confluence": {
+    "baseUrl": "https://example.atlassian.net/wiki",
+    "mcp": "atlassian",
+    "spaces": ["APP"]
+  },
+  "github": {
+    "baseUrl": "https://github.com",
+    "mcp": "github",
+    "repos": ["example-org/web", "example-org/api"],
+    "defaultRef": "main"
+  },
+  "gitlab": {
+    "baseUrl": "https://gitlab.com",
+    "mcp": "gitlab",
+    "repos": ["example-org/group/worker"],
+    "defaultRef": "main"
+  }
+}

@@ -169,11 +169,15 @@ for (const e of list('ai/agents').filter((f) => f.name.endsWith('.md'))) {
   const name = String(front.name);
   const description = String(front.description);
   const tools = String(front.tools ?? '');
+  const inheritTools = front.inherit_tools === true;
+  if (inheritTools && tools) throw new Error(`${src}: choose inherit_tools or an explicit tools list`);
 
   if (copilot) {
     out.set(
       `.github/agents/${name}.agent.md`,
-      fm({ name, description, tools: copilotTools(tools, src) }) + banner(src) + body,
+      fm({ name, description, ...(!inheritTools && { tools: copilotTools(tools, src) }) }) +
+        banner(src) +
+        body,
     );
   }
   if (claude) {

@@ -40,7 +40,8 @@
     "ai:check": "node tools/ai-sync.mjs --check",
     "api:types": "openapi-typescript ./openapi/openapi.yaml -o ./src/api/generated/openapi-types.ts",
     "env:init": "node -e \"const fs = require('fs'); if (!fs.existsSync('.env') && fs.existsSync('.env.example')) fs.copyFileSync('.env.example', '.env');\"",
-    "check": "npm run typecheck && npm run lint && npm run conventions && npm run specs:validate && npm run ai:check && npm run test:unit"
+    "check": "npm run typecheck && npm run lint && npm run conventions && npm run specs:validate && npm run ai:check && npm run test:unit",
+    "feature": "node --import tsx tools/feature.ts"
   },
   "dependencies": {
     "@faker-js/faker": "^9.0.0",
