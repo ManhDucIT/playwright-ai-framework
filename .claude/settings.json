@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npx playwright test*)",
+      "Bash(npx tsx tools/*)",
+      "Bash(npx tsc*)",
+      "Bash(npx eslint*)"
+    ],
+    "deny": ["Read(./.env)", "Read(./.auth/**)", "Bash(rm -rf*)"]
+  },
+  "enabledMcpjsonServers": ["playwright"]
+}

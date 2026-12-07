@@ -1,0 +1,15 @@
+node_modules
+playwright-report
+test-results
+reports
+.auth
+package-lock.json
+.claude/skills
+.claude/agents
+.claude/commands
+.agents
+.codex/agents
+.codex/guides
+.github/agents
+.github/skills
+specs

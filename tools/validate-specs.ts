@@ -1,0 +1,26 @@
+/** Validates every specs/**\/*.md against the canonical schema. Exit 1 on any error. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { listFiles, parseSpec } from './lib/spec';
+
+let errors = 0;
+const seen = new Map<string, string>();
+const files = listFiles('specs', '.md');
+
+for (const f of files) {
+  try {
+    const spec = parseSpec(fs.readFileSync(f, 'utf8'));
+    if (!path.basename(f).startsWith(spec.id))
+      throw new Error(`file name must start with the id "${spec.id}"`);
+    if (seen.has(spec.id)) throw new Error(`duplicate id ${spec.id} (also in ${seen.get(spec.id)})`);
+    seen.set(spec.id, f);
+    if (spec.steps.length === 0) throw new Error('no steps');
+    if (spec.status !== 'draft' && spec.open_questions.length > 0)
+      throw new Error(`status is "${spec.status}" but open_questions is not empty: resolve them first`);
+  } catch (e) {
+    errors++;
+    console.error(`x ${f}: ${(e as Error).message}`);
+  }
+}
+console.log(`${files.length} spec(s) checked, ${errors} error(s).`);
+process.exit(errors ? 1 : 0);

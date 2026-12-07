@@ -1,0 +1,14 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "eslint.useFlatConfig": true,
+  "playwright.reuseBrowser": true,
+  "playwright.showTrace": true,
+  "chat.agentSkillsLocations": {
+    ".github/skills": true,
+    ".agents/skills": false,
+    ".claude/skills": false
+  },
+  "files.associations": { "SKILL.md": "markdown" }
+}

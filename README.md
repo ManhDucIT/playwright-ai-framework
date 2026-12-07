@@ -1,0 +1,177 @@
+# AI-Native Playwright Automation Framework for Modern Quality Engineering Framework - Transform Manual Testing into Intelligent Automation at Scale
+
+An reusable AI-powered Playwright Automation Framework that revolutionizes the entire software testing lifecycle that combines AI-driven test generation, intelligent execution, and continuous TestRail synchronization into a single end-to-end testing ecosystem.
+
+✅ **Automated Manual-to-Automation Transformation**: Ingests manual test cases from TestRail or any other sources, converting them into executable Playwright automation scripts that are ready to run immediately.
+
+✅ **Human-in-the-loop**: Accelerates the entire testing lifecycle while keeping QA engineers in full control through review, refinement, and approval checkpoints whenever needed.
+
+✅ **The blueprint for automation success**: Brings any website, API, or business workflow, and start building automated quality assurance from a framework that is ready from day one without complex setup exercise.
+
+✅ **One Idea. One Conversation. Fully Defined Test Cases**: Shares a few business scenarios with AI and get standardized, high-quality, automation-ready manual test cases in seconds.
+
+✅ **Fully Automated Execution and Reporting**: From test generation and execution to evidence collection, result validation, and status updates, the entire testing process is streamlined into a single AI-powered workflow.
+
+✅ **Test More - Deliver Faster - Scale Quality**: Reduces manual scripting effort while dramatically increasing test coverage, execution speed, and release confidence.
+
+✅ **One Framework. Any AI Coding Assistant**: Comes with a built-in AI workflow - specialized AI agents team - governed by rigorous automation standards, enabling seamless collaboration with GitHub Copilot, Claude Code, Codex coding assistant.
+
+✅ **Pluggable Manual Test Sources**: TestRail is only the default source of truth. Any other manual test sources can be built and plugged into.
+
+# Supported Coding Agents:
+
+- GitHub Copilot
+- Claude Code
+- Codex
+
+# Requirements:
+
+- Use Node.js 20 or newer
+- Has one of above AI Coding Agents installed
+
+## How to start:
+
+1. Clone the repository, check the template, create your local configuration, and install Chromium.
+
+   ```bash
+   npm ci
+   npm run check
+   npm run env:init
+   npm run install:browsers # Optional - only required for UI and Hybrid tests
+   ```
+
+   - `npm ci` installs the exact dependency versions and automatically generates AI skills, workflows, and agent roles.
+   - `npm run check` checks TypeScript, lint, standards, specs and verifies that the framework is ready before you add your first application test.
+   - `npm run env:init` creates environment configuration file from the pre-defined template if not existing.
+   - `install:browsers` installs Chromium for testing projects that automates UI or Hybrid tests (Safely ignorable for API testing projects).
+
+2. Open `.env` and provide all required configuration values.
+
+## Start with the first test case:
+
+🟩 **<ins>Stage 1<ins>**: Prepare and ingest manual test case:
+
+The project is pre-configured to work with the below consistent template:
+
+```
+# <ID : Title>
+Type: <ui | api | hybrid>
+Priority: <critical | highest | high | medium | low | lowest | blank>
+Tags: <tags separated by comma | blank>
+UI Sites: <name of sites in case multi-sites testing | blank>
+Preconditions:
+Steps:
+1. <Action> => <Expected result>
+```
+
+#### For creating a manual test case:
+
+- Start with one of the below ways:
+
+  | Method          | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+  | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Manual creation | Create a .txt file, place it at any sub-folder with any suitable nested folder level in `manual-cases/` folder.<br>Its name presents the target test case name. Ex: manual-cases/orders/create-order.txt.<br><br>**Ensure** that the body of the .txt file must exactly match with above template.                                                                                                                                                                                                                          |
+  | From template   | Use command `npm run case:tempalte [TEST_CASE_NAME].txt` to generate the templated test case.<br>Fill in data as instructed in the file.<br><br>(Replace TEST_CASE_NAME with a real name for the target test case)                                                                                                                                                                                                                                                                                                          |
+  | With AI         | Start with any supported AI coding agent by `draft-case` command:<br>- Claude / Github Copilot: `/draft-case [TEST_CASE_ID] : [TEST_CASE_TITLE] [DESCRIPTION]`<br>- CodeX: `$draft-case [TEST_CASE_ID] : [TEST_CASE_TITLE] [DESCRIPTION]`<br><br>Then, collaborate with AI in the chat session to construct the test case<br><br>(Replace TEST_CASE_ID with any unique ID for the target test case, TEST_CASE_TITLE with a dedicated title, DESCRIPTION with some first insight about the target test case with test steps) |
+
+- Send `ingest-txt` to any supported AI coding agent:
+  - Claude / Github Copilot: `/ingest-txt [.TXT_FILE_NAME]`
+  - CodeX: `ingest-txt [.TXT_FILE_NAME]`
+
+  It will automatically check if this manual test case is ingestable, report possible issue(s). If a valid case needs reformating, it will preserves the case's meantin and ask about missing information. When everything is fine, it directly normalise them into canonical spec, checking for validity of the spec .md file, then suggest next action.
+
+#### For manual test cases stored in TestRail:
+
+Send `pull-testrail` to any supported AI coding agent:
+
+- Claude / Github Copilot: `/pull-testrail [DESCRIBE_WHAT_TO_PULL]`
+- CodeX: `$pull-testrail [DESCRIBE_WHAT_TO_PULL]`
+
+  (**Ex**: $pull-testrail Pull all cases of session 1)
+
+What it does?
+
+- Automatically fetch test case from TestRail
+- Directly normalise them into canonical spec checking for validity of the spec .md file
+- Suggest next action if everything is OK.<br><br>
+
+🟩 **<ins>Stage 2<ins>**: Analyze and consolidate test case:
+
+Send `analyze` to any supported AI coding agent:
+
+- Claude / Github Copilot: `/analyze [TEST_CASE_ID]`
+- CodeX: `$analyze [TEST_CASE_ID]`
+
+It also support to work with multiple test cases or a whole folder of test cases.
+
+What it does?
+
+- Immediately execute a dedicated review on canonical test specs to check for structural problems such as duplicate IDs; it does not perform the AI analysis itself.
+- Classify it as UI, API, or hybrid; assess whether it is automatable; identify ambiguous expectations, missing data, reusable code, and overlapping cases.
+- Update the spec with the findings. A case becomes analysis_status: ready only when questions are resolved and any partial automation scope is agreed. Otherwise, it is marked blocked. The workflow leaves the case’s status unchanged.
+- Report the verdict and ask for missing details where necessary.
+- Suggest next action if everything is OK.
+
+A case is marked ready only when the analysis passes and there are no unresolved questions. Partial automation needs an agreed automation_scope; unresolved or non-automatable cases are marked blocked.<br><br>
+
+🟩 **<ins>Stage 3<ins>**: Turn analyzed canonical specs into Playwright tests:
+
+Send `automate` to any supported AI coding agent:
+
+- Claude / Github Copilot: `/analyze [TEST_CASE_ID]`
+- CodeX: `$analyze [TEST_CASE_ID]`
+
+What it does?
+
+- **Preflight**: Checks the entire selection using specs:scope in automate mode. Every selected case must be analyzed and ready, with no open questions; partial cases need an agreed scope. If any case is blocked, the whole batch stops before changes or exploration.
+- **Approval**: A successful invocation approves ready drafts and changes them to reviewed. Already automated cases are skipped.
+- **Explore and implement**: Inspects the configured application or API, reuses existing framework code where possible, and writes tests and supporting components. Each expected result must map to an assertion.
+- **Execute - Verify - Review**: Runs quality checks and each new test three times, captures evidence, and reviews the changes. Failed assertions are reported as possible product bugs, not weakened to make tests pass.
+- **Finish**: After all checks pass, updates the spec to status: automated, records automated_in, and produces a HTML run report.<br><br>
+
+## More Advanced Setups:
+
+### Reuse a logged-in session
+
+- Ensure site(s) login account(s) are declared in .env file:
+
+  | Test sites                                    | Fields to put in .env                                                                                                                                                                                          |
+  | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 1 website with 1 account                      | `UI_BASE_URL`<br>`UI_LOGIN_USERNAME`<br>`UI_LOGIN_PASSWORD`                                                                                                                                                    |
+  | 1 website with >1 accounts according to roles | `UI_LOGIN_[ROLE_NAME]_USERNAME`<br>`UI_LOGIN_[ROLE_NAME]_PASSWORD`                                                                                                                                             |
+  | 2 websites (Ex: backoffice, portal)           | `UI_BASE_URL_[SITE_1_NAME]`<br>`UI_BASE_URL_[SITE_2_NAME]`<br>`UI_LOGIN_[SITE_1_NAME]_USERNAME`<br>`UI_LOGIN_[SITE_1_NAME]_PASSWORD`<br>`UI_LOGIN_[SITE_2_NAME]_USERNAME`<br>`UI_LOGIN_[SITE_2_NAME]_PASSWORD` |
+
+- Send `setup-auth /[URL_PATH_SEGMENT_TO_LOGIN_SCREEN] [Tell AI about supported sites and roles]` to any AI coding agent.<br>
+  It will setup and execute the login flow. If everything is OK, `.auth/default.json` or `.auth/[ROLE].json` or `.auth/[SITE]/default.json` or `.auth/[SITE]/[ROLE].json` will be generated at `auth/` folder.
+
+  **<ins>Tips<ins>**: If this session storage state .json file is deleted or the session is expired, run below command on terminal to create and cache a new login session:
+
+  ```
+  npm run auth:prepare -- tests/setup/[SITE].setup.ts
+  ```
+
+## Generated AI files
+
+`ai/` is the versioned source maintained for `ai:sync`. During normal work, assistants read their auto-generated copies.
+
+Run `npm run ai:sync` after pulling or editing changes to `ai/`, or after an install with `--ignore-scripts`. It syncs all three harnesses by default, including when called by `postinstall`.
+
+To select harnesses, pass `--harness` followed by one or more of `claude`, `codex`, and `copilot`, separated by commas. (The same option scopes `ai:check`. `npm run check` checks all three harnesses)
+
+```bash
+npm run ai:sync -- --harness codex
+npm run ai:sync -- --harness claude,copilot
+npm run ai:check -- --harness copilot
+```
+
+## Main repository map
+
+| Path                      | Purpose                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `manual-cases/`           | Local TXT files, saved directly in this folder.                                      |
+| `specs/{local,testrail}/` | Canonical Markdown specs and analysis status, one file per case.                     |
+| `tests/{ui,api,e2e}/`     | Generated or maintained application tests.                                           |
+| `tests/setup/`, `.auth/`  | Application login setup code and generated local session files.                      |
+| `tests/unit/`             | Tests for framework tooling that run without a target application.                   |
+| `src/`, `tools/`          | Runtime building blocks and CLI tooling.                                             |
+| `ai/`                     | Source workflows, skills, and agent roles. Run `npm run ai:sync` after changes here. |

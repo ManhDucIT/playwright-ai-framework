@@ -1,0 +1,62 @@
+{
+  "name": "playwright-ai-enterprise-framework",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Enterprise Playwright (UI + API) framework with an AI-assisted pipeline for Claude Code, Codex, and GitHub Copilot",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "postinstall": "npm run ai:sync",
+    "install:browsers": "playwright install --with-deps chromium",
+    "test": "playwright test --project=api --project='ui-*' --project='e2e*'",
+    "test:ui": "playwright test --project='ui-*'",
+    "test:api": "playwright test --project=api",
+    "test:e2e": "playwright test --project='e2e*'",
+    "test:smoke": "npm test -- --grep @smoke",
+    "test:unit": "playwright test --project=unit",
+    "auth:prepare": "playwright test --project=setup --workers=1",
+    "ui:resolve": "node --import tsx tools/ui-target.ts",
+    "test:headed": "playwright test --project='ui-chromium*' --headed",
+    "test:debug": "playwright test --project='ui-chromium*' --debug",
+    "test:flaky-check": "npm test -- --repeat-each=3",
+    "report": "node tools/open-report.mjs",
+    "report:table": "node --import tsx tools/report-table.ts",
+    "codegen": "playwright codegen",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "conventions": "node --import tsx tools/check-conventions.ts",
+    "specs:validate": "node --import tsx tools/validate-specs.ts",
+    "specs:scope": "node --import tsx tools/specs-scope.ts",
+    "coverage": "node --import tsx tools/coverage.ts",
+    "ingest:txt": "node --import tsx tools/ingest-txt.ts",
+    "case:template": "node --import tsx tools/case-template.ts",
+    "testrail:pull": "node --import tsx tools/testrail-pull.ts",
+    "testrail:push": "node --import tsx tools/testrail-push.ts",
+    "ai:sync": "node tools/ai-sync.mjs",
+    "ai:check": "node tools/ai-sync.mjs --check",
+    "api:types": "openapi-typescript ./openapi/openapi.yaml -o ./src/api/generated/openapi-types.ts",
+    "check": "npm run typecheck && npm run lint && npm run conventions && npm run specs:validate && npm run ai:check && npm run test:unit"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^9.0.0",
+    "dotenv": "^16.4.5",
+    "yaml": "^2.5.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.10.0",
+    "@playwright/test": "^1.48.0",
+    "@types/node": "^22.5.0",
+    "eslint": "^9.10.0",
+    "eslint-plugin-playwright": "^2.0.0",
+    "openapi-typescript": "^7.4.0",
+    "prettier": "^3.3.3",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.5.0"
+  }
+}

@@ -1,0 +1,7 @@
+# Project-scoped Codex configuration (applies when you open this folder as a trusted project).
+# AGENTS.md, .agents/skills and .codex/agents are discovered automatically.
+
+# Live UI exploration for the `explore` / `automate` workflows.
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@latest", "--headless"]
