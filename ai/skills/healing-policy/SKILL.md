@@ -5,7 +5,7 @@ description: 'What may and may not be changed when fixing a failing or flaky aut
 
 # Healing policy
 
-Diagnose first: read the Playwright error, `trace.zip`/screenshot (`npx playwright show-trace`), and reproduce with `--repeat-each=3 --workers=1`.
+Diagnose first: read the Playwright error, `trace.zip`/screenshot (`npx playwright show-trace`), and use the existing failed attempt. Reproduce with `--repeat-each=3 --workers=1` only if the evidence is insufficient.
 
 **Allowed fixes**: locators (follow `locator-strategy`, verified against the live DOM), missing waits via web-first assertions, test-data collisions, fixture/cleanup issues, navigation/URL changes that the spec confirms.
 

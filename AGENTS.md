@@ -16,6 +16,7 @@ Each clone configures its targets in `.env` or process variables. UI uses `UI_BA
 | Run all UI+API tests       | `npm test` (`test:ui`, `test:api`, `test:smoke`)                                            |
 | Run one test               | `npx playwright test -g "TC-APP-001"`                                                       |
 | Full local quality gate    | `npm run check` (tsc + eslint + conventions + spec validation + ai sync check + unit tests) |
+| Verify one reviewed case   | `npm run check -- --case TC-APP-001` (full gate, 3 repetitions, evidence and report)          |
 | Convert local txt to specs | `npm run ingest:txt -- [manual-cases/<name>.txt]`                                           |
 | Create a local TXT template | `npm run case:template -- [filename]`                                                     |
 | Pull from TestRail         | `npm run testrail:pull -- --project <id> --suite <id>`                                      |
@@ -44,14 +45,14 @@ Fixtures (`src/fixtures/index.ts`) wire everything together. Data comes from `sr
 
 ## AI behaviour rules (important)
 
-- **Never guess expected results.** If a manual case is ambiguous or incomplete, add it to `open_questions` in the spec and ask the human. Do not automate a spec with unresolved `open_questions`.
+- **Never guess expected results.** If a manual case is ambiguous or incomplete, add it to `open_questions` in the spec and ask the human. Do not automate a spec with unresolved `open_questions`. Resolve implementation choices from the project. Ask only about missing business requirements and group related questions in one message.
 - **Gate manual-case automation before any work.** `analyze` records answers and `analysis_status: ready` for cases that pass analysis. `automate` checks the whole selected ID list or folder and starts only if all selected specs pass. Keep analysis a separate user-invoked workflow. Record `status: reviewed` before exploring ready drafts.
 - **Never go TestRail/txt -> spec.ts directly.** Always pass through `specs/<source>/<ID>-*.md` (canonical format, see skill `canonical-spec-format`).
 - Reuse before creating: search existing page objects, flows, fixtures and factories first.
 - When a freshly written test fails against the real app, you may fix locators/waits/data. If an **assertion** fails, report a _possible product bug_ with evidence; do not change the assertion to match the bug.
 - Use the target URLs configured in `.env` or process variables for the requested inspection and automation. For browser work resolve the requested site aliases with `npm run ui:resolve` and stay within the configured targets and any authorized login redirects. Do not infer the environment from the domain or require a separate registration. Use the accounts and data intended for the test. Do not read, print or commit secrets or session files.
 - Use regular `.spec.ts` files for public UI, login and signup. Use `.auth.spec.ts` for browser cases that consume a session produced by the `setup` project. Store legacy states by role under `.auth/`. For named UI sites use `sitePage` and `saveSiteSession` with separate states per site, target URL and role. App-specific auth belongs in the app's fixtures and setup, and public suites must stay independent of it.
-- After editing code run `npm run typecheck && npm run lint && npm run conventions`; new tests must pass `--repeat-each=3`.
+- After editing code run `npm run typecheck && npm run lint && npm run conventions`; new tests must pass `--repeat-each=3`. For an application case, `npm run check -- --case <ID>` satisfies all of these checks in one run. Reuse the results for the same revision.
 - `npm ci` and `npm install` generate local AI assets through `postinstall`. If install scripts were skipped, run `npm run ai:sync` before invoking AI workflows.
 - After maintaining the AI sources, run `npm run ai:sync` to regenerate the files below.
 

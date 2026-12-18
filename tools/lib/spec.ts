@@ -193,8 +193,31 @@ export function writeSpec(
 export function detectOpenQuestions(steps: Step[]): string[] {
   const q: string[] = [];
   if (steps.length === 0) q.push('No steps defined.');
-  steps.forEach((s, i) => {
-    if (!s.expected.trim()) q.push(`Step ${i + 1} has no expected result: what must be verified?`);
-  });
+  for (const field of ['action', 'expected'] as const) {
+    const missing = steps.flatMap((step, i) => (step[field].trim() ? [] : [i + 1]));
+    if (!missing.length) continue;
+    const subject = missing.length === 1 ? `Step ${missing[0]} has` : `Steps ${missing.join(', ')} have`;
+    const detail =
+      field === 'action' ? 'action: what should be done?' : 'expected result: what must be verified?';
+    q.push(`${subject} no ${detail}`);
+  }
   return q;
+}
+
+export function automationBlockers(spec: CanonicalSpec): string[] {
+  const issues: string[] = [];
+  if (spec.analysis_status !== 'ready') {
+    issues.push(
+      spec.analysis_status === 'blocked'
+        ? 'Analysis marked this case blocked'
+        : 'No passing analysis recorded',
+    );
+  }
+  if (spec.type === 'unknown') issues.push('Test type has not been classified');
+  if (spec.automatable === 'unknown') issues.push('Automatability has not been assessed');
+  if (spec.automatable === 'no') issues.push('Case is not automatable');
+  if (spec.automatable === 'partial' && !spec.automation_scope)
+    issues.push('Partial automation scope is missing');
+  const questions = spec.open_questions.map((question) => question.trim() || 'open_questions must be empty');
+  return [...new Set([...issues, ...questions, ...detectOpenQuestions(spec.steps)])];
 }

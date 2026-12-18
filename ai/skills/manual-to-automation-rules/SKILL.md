@@ -13,4 +13,4 @@ description: 'Rules for translating manual test steps and expected results into 
 6. **Classify type:** `ui` (browser only), `api` (HTTP only), `hybrid` (API for setup/verification + UI). Prefer the lowest layer that still proves the requirement.
 7. **Negative/boundary data** come from factories, not literals. Static expected texts come from the spec.
 8. **Title and metadata:** `test('[ID] <behaviour in business words>', meta('ID', ...tags), ...)`. Tags from the spec plus `ui|api`.
-9. Ask rather than assume when: the expected result is missing, two steps conflict, test data/user roles are unknown, or the spec contradicts the live app.
+9. Resolve technical details from project configuration and code. Group unresolved business decisions (missing expectations, conflicting steps, required data or roles) in one request. If the live app contradicts the spec, report the discrepancy and preserve the expectation.

@@ -106,6 +106,7 @@ function main(): void {
       written++;
       const flag = spec.open_questions.length ? `  (${spec.open_questions.length} open question(s))` : '';
       console.log(`+ ${spec.id}  -> ${result.file}${flag}`);
+      for (const question of spec.open_questions) console.log(`- ${question}`);
     } else {
       skipped++;
       console.log(`= ${spec.id}  kept (already reviewed/automated): ${result.file}`);

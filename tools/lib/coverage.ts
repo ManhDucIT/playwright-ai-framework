@@ -17,12 +17,18 @@ export interface CoverageReport {
   invalidSpecs: { file: string; error: string }[];
 }
 
-export function scanTestIds(root: string): Map<string, string> {
+export function scanTestIds(root: string, requestedId?: string): Map<string, string> {
   const ids = new Map<string, string>();
   for (const f of listFiles(path.join(root, 'tests'), '.spec.ts')) {
-    if (f.includes(`${path.sep}unit${path.sep}`)) continue;
+    const file = path.relative(root, f).split(path.sep).join('/');
+    if (file.startsWith('tests/unit/')) continue;
     const text = fs.readFileSync(f, 'utf8');
-    for (const m of text.matchAll(TEST_CALL)) ids.set(m[2], path.relative(root, f).split(path.sep).join('/'));
+    for (const [, , id] of text.matchAll(TEST_CALL)) {
+      if (requestedId && id !== requestedId) continue;
+      if (requestedId && ids.has(id) && ids.get(id) !== file)
+        throw new Error(`Multiple test files for ${id}`);
+      ids.set(id, file);
+    }
   }
   return ids;
 }

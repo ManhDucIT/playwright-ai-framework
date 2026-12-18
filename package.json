@@ -23,8 +23,8 @@
     "report": "node tools/open-report.mjs",
     "report:table": "node --import tsx tools/report-table.ts",
     "codegen": "playwright codegen",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/framework.tsbuildinfo",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/framework.eslintcache",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -40,7 +40,7 @@
     "ai:check": "node tools/ai-sync.mjs --check",
     "api:types": "openapi-typescript ./openapi/openapi.yaml -o ./src/api/generated/openapi-types.ts",
     "env:init": "node -e \"const fs = require('fs'); if (!fs.existsSync('.env') && fs.existsSync('.env.example')) fs.copyFileSync('.env.example', '.env');\"",
-    "check": "npm run typecheck && npm run lint && npm run conventions && npm run specs:validate && npm run ai:check && npm run test:unit",
+    "check": "node --import tsx tools/check.ts",
     "feature": "node --import tsx tools/feature.ts"
   },
   "dependencies": {

@@ -283,3 +283,27 @@ test('the UI resolver and Playwright use the same default URL from .env', ({}, i
   expect(lookup.status, lookup.stderr).toBe(0);
   expect(lookup.stdout.trim()).toBe('https://website.example.test/');
 });
+
+test('single-case timing includes pauses, preserves read-only preflight and flags overruns', ({}, info) => {
+  const cwd = info.outputPath('timing');
+  const file = 'specs/local/TC-AUTH-001-login.md';
+  const clock = 'reports/timing/TC-AUTH-001.json';
+  const implementation = 'tests/ui/local/TC-AUTH-001-login.spec.ts';
+  save(cwd, file, renderSpec(example));
+  save(cwd, 'specs/local/TC-AUTH-002-login.md', renderSpec({ ...example, id: 'TC-AUTH-002' }));
+  save(cwd, implementation, "test('[TC-AUTH-001] Sign in', meta('TC-AUTH-001'), async () => {});");
+  const analysis = runTool(cwd, 'specs-scope', 'analyze', '--start', example.id);
+  expect(analysis.stdout).toContain('Same title: TC-AUTH-002');
+  expect(analysis.stdout).toContain(implementation);
+  expect(fs.existsSync(path.join(cwd, clock))).toBe(true);
+  const start = JSON.stringify({ startedAt: Date.now() - 181000 });
+  save(cwd, clock, start);
+  expect(runTool(cwd, 'specs-scope', 'automate', example.id).stdout).toContain('OVER BUDGET');
+  expect(fs.readFileSync(path.join(cwd, clock), 'utf8')).toBe(start);
+  expect(runTool(cwd, 'validate-specs', '--finish', example.id).status).toBe(1);
+  save(cwd, file, renderSpec({ ...example, status: 'automated', automated_in: implementation }));
+  const finish = runTool(cwd, 'validate-specs', '--finish', example.id);
+  expect(finish.status).toBe(0);
+  expect(finish.stdout).toContain('OVER BUDGET');
+  expect(JSON.parse(fs.readFileSync(path.join(cwd, clock), 'utf8')).elapsedMs).toBeGreaterThan(180000);
+});

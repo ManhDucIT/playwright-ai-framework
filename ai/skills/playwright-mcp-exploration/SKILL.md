@@ -14,8 +14,8 @@ When the spec names credential variables, use that source for both exploration a
 Procedure
 
 1. Get variable names from `.env.example`. Use `npm run ui:resolve` for the default URL or `npm run ui:resolve -- <site> [<site> ...]` for specs with `ui_sites`. Open the configured URL for each step. Follow the case precondition. Stay signed out for public, login and signup cases unless the case specifies otherwise. For authenticated cases, use the stated role and the approved test login or test session. Read credentials through the app's runtime config and keep them out of output.
-2. After an MCP action, use `browser_snapshot`. For actions in the Playwright runtime, inspect the resulting state there. Record the role and accessible name of each relevant element, the URL after the action, visible expected results and any `data-test*` attribute.
+2. Reuse the accessibility snapshot returned by an MCP action. Request `browser_snapshot` only for missing or stale evidence. Fill related fields together when intermediate states are outside the case. For actions in the Playwright runtime, inspect the resulting state there. Record the role and accessible name of each relevant element, the URL after the action, visible expected results and any `data-test*` attribute.
 3. Capture **real** expected texts/states for the assertions and compare with the spec: if they differ, stop and add an `open_question` (do not silently adopt the app's behaviour).
-4. Watch `browser_network_requests` for the API calls behind actions. They are candidates for API-based setup.
+4. Inspect `browser_network_requests` when needed for API setup, verification or diagnosis. Avoid a separate network dump after every action.
 5. Output an _exploration report_ (not code): per step -> locator proposals in priority order, URL, assertion candidates, API calls, risks (timing, animations, dynamic data).
 6. Stay on the configured targets and any authorized login redirects. Do not delete/modify real data. Close the browser when finished.

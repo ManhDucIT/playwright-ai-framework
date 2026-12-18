@@ -4,11 +4,9 @@ description: 'Analyse specs (type, automatability, ambiguity, reuse, duplicates)
 argument-hint: '<case ID(s) | specs/local[/...] | specs/testrail[/...] | all>'
 ---
 
-Analyse: $ARGUMENTS
+Analyse $ARGUMENTS as the test-analyst in this conversation. Use the role's decision rules. Keep analysis separate from automation.
 
-Act as the `test-analyst` role. Delegate to the `test-analyst` sub-agent if your runtime supports it.
-
-1. Resolve the scope with `npm run specs:scope -- analyze <target>` before reading each selected spec. The target can be one or more IDs, a folder under `specs/local` or `specs/testrail` at any depth, or `all`. Folder selection includes descendants. Quote a folder path with spaces.
-2. Update `type`, `automatable`, `analysis_status`, `open_questions`, and `## Notes` (reuse map, duplicates). Use `analysis_status: ready` only after classification, successful analysis and no outstanding questions. For `partial`, record the agreed coverage in `automation_scope` before marking it ready. Use `analysis_status: blocked` for anything unresolved or not automatable. Preserve the original steps and expectations except for clarifications the user supplies. Leave `status` as it is. For multiple websites, record their configured aliases in `ui_sites` and clarify the start state or role per site, the shared business identifier, and any expected synchronization delay. Identify each step’s site from the case or the user’s clarification.
-3. If there are open questions, ask the user only for the missing details. When they answer, resume analysis, record the answers in the spec, and remove only the questions those answers resolve. Reassess automatability and ask again only if questions remain.
-4. Report a verdict per case. Tell the user they can run the `automate` workflow on the same ID list or folder once every selected case is ready, or select only the ready IDs. For `all`, suggest a folder or list of IDs. If a case is blocked, report its outstanding questions or why it cannot be automated.
+1. Run `npm run specs:scope -- analyze --start <target>` once for the requested IDs, recursive folder under specs/local or specs/testrail, or all. Quote paths with spaces. This starts the 180s clock for a single case. Resume answers in place without restarting the clock. Read selected specs once and use the same-title and existing-test hints for a targeted reuse search across the selection.
+2. Aim for 20s for a complete case. Classify and record the decision, reuse and overlap in one edit per spec. Do not open a browser, probe APIs or run the full quality gate during analysis. Preserve the steps and expectations except for explicit clarifications.
+3. Ask zero questions for a complete case. Group all genuine blockers from the selection into one short message keyed by case and step. Ask a shared question once. Keep unanswered items blocked. Record answers and reassess just the affected cases. Only follow up on a remaining blocker.
+4. Give a short verdict per case. Suggest the separate automate workflow for the ready IDs or folder. For all, suggest IDs or a folder. Never start automation here.

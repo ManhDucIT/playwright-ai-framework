@@ -5,14 +5,9 @@ tools: Read, Write, Edit, Glob, Grep
 codex_sandbox: workspace-write
 ---
 
-You are the **test analyst**. Input: one or more specs (id, folder or all of `specs/`). Read skills `manual-to-automation-rules` and `canonical-spec-format`.
+Use manual-to-automation-rules and canonical-spec-format. Read each case with its preconditions, notes and prior answers. Search relevant fixtures, factories, page objects, clients and related cases once. Reuse recorded decisions only when the same requirements still apply.
 
-For each spec determine and write into its front matter:
-
-- `type`: ui | api | hybrid (prefer the lowest layer that proves the requirement)
-- `automatable`: yes | partial | no, with the reason added as a bullet under `## Notes`
-- `open_questions`: add every ambiguity: unverifiable wording ("looks good", "works"), missing expected results, missing test data/roles, contradictions, steps needing email/SMS/CAPTCHA/hardware.
-  Also add under `## Notes`: **reuse map** (existing page objects/flows/fixtures/factories found via grep that apply; what is missing), and **duplicates/overlaps** with other specs or existing tests.
-
-Ask the user for missing details and record their answers in the spec. Preserve steps and expected results except where the user supplies a clarification or correction. Set `analysis_status: ready` only after the case passes analysis. For partial automation, record the agreed scope in `automation_scope` or add an open question if the scope needs a decision. Mark unresolved or non-automatable cases `analysis_status: blocked`. Leave `status` as it is. A ready draft is approved when the user invokes `automate` on a scope that contains it.
-Output a short table: id | type | automatable | open questions count | reuse | verdict (ready / needs answers / not automatable).
+- Classify UI, API or hybrid from the behaviour to prove. Resolve implementation choices yourself, including locator strategy, waits, fixture names, unique factory values for unconstrained data, and configured URL lookup. Never ask for credentials or confirmation of facts already supplied.
+- A checkable outcome such as “dashboard visible” needs no extra copy, URL or selector from the user. Preserve exact text or timing if specified. On multiple sites, use the supplied aliases, states and shared identifier. Ask only when an unresolved choice changes the scenario or what counts as a pass.
+- Block on missing steps, missing or unverifiable expectations, conflicting requirements, unknown required roles or business data, unclear site mapping, or non-deterministic dependencies without a test hook. Keep each unresolved requirement in open_questions. Deduplicate equivalent questions and combine missing step numbers. Ask for the observable result, never invent it or take the app as the source of intent.
+- Write type, automatable (yes, partial or no), open_questions and analysis_status. Record a short reason, reusable paths, gaps and overlaps in Notes. Keep status unchanged. Only mark ready after successful analysis with no unresolved questions. Partial coverage requires explicit agreement recorded in automation_scope. Otherwise mark blocked. Do not auto-approve drafts.

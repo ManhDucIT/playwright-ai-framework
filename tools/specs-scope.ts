@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
+import { caseTime } from './lib/case-time';
+import { scanTestIds } from './lib/coverage';
 import { requireUiTarget } from '../src/core/ui-targets';
 import {
-  detectOpenQuestions,
+  automationBlockers,
   ID_PATTERN,
   isPathInside,
   listFiles,
@@ -60,44 +62,36 @@ function selectSpecs(selectors: string[], files: SpecFile[], mode: string): Spec
   return files.filter(({ file }) => isPathInside(folder, file));
 }
 
-function automationBlockers(spec: CanonicalSpec): string[] {
-  const issues: string[] = [];
-  if (spec.analysis_status !== 'ready') {
-    issues.push(
-      spec.analysis_status === 'blocked'
-        ? 'Analysis marked this case blocked'
-        : 'No passing analysis recorded',
-    );
-  }
-  if (spec.type === 'unknown') issues.push('Test type has not been classified');
-  if (spec.automatable === 'unknown') issues.push('Automatability has not been assessed');
-  if (spec.automatable === 'no') issues.push('Case is not automatable');
-  if (spec.automatable === 'partial' && !spec.automation_scope)
-    issues.push('Partial automation scope is missing');
-  const questions = spec.open_questions.map((question) => question.trim() || 'open_questions must be empty');
-  return [...new Set([...issues, ...questions, ...detectOpenQuestions(spec.steps)])];
-}
-
 function cell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 function main(): void {
+  const startedAt = Date.now();
   const [mode, ...selectors] = process.argv.slice(2);
+  const start = mode === 'analyze' && selectors[0] === '--start';
+  if (start) selectors.shift();
   if ((mode !== 'analyze' && mode !== 'automate') || selectors.length === 0) {
     throw new Error('Usage: npm run specs:scope -- <analyze|automate> <case ID(s)|spec folder>');
   }
 
   const files = listFiles('specs', '.md').map(readSpec);
   const counts = new Map<string, number>();
+  const titles = new Map<string, string[]>();
   for (const { spec } of files) {
-    if (spec) counts.set(spec.id, (counts.get(spec.id) ?? 0) + 1);
+    if (!spec) continue;
+    counts.set(spec.id, (counts.get(spec.id) ?? 0) + 1);
+    const title = spec.title.trim().toLowerCase();
+    const ids = titles.get(title) ?? [];
+    ids.push(spec.id);
+    titles.set(title, ids);
   }
   const selected = selectSpecs(selectors, files, mode);
   if (!selected.length) throw new Error(`No Markdown specs found for ${selectors.join(' ')}`);
 
   let blocked = 0;
   const automation = mode === 'automate';
+  const implementations = automation ? undefined : scanTestIds('.');
   const testPathHeader = automation ? ' Test path stem | UI sites |' : '';
   console.log(`| Case ID | Spec | Verdict | Details | Next action |${testPathHeader}`);
   console.log(`| --- | --- | --- | --- | --- |${automation ? ' --- | --- |' : ''}`);
@@ -128,6 +122,13 @@ function main(): void {
         }
       }
     }
+    const details = [...blockers];
+    if (spec && implementations) {
+      const existing = implementations.get(spec.id);
+      const similar = titles.get(spec.title.trim().toLowerCase())?.filter((other) => other !== spec.id);
+      if (existing) details.push(`Existing test: ${existing}`);
+      if (similar?.length) details.push(`Same title: ${similar.join(', ')}`);
+    }
     const verdict = blockers.length
       ? 'blocked'
       : mode === 'analyze'
@@ -142,8 +143,13 @@ function main(): void {
         ? `\`$analyze ${id}\``
         : '-';
     console.log(
-      `| ${cell(id)} | ${cell(file.split(path.sep).join('/'))} | ${verdict} | ${cell(blockers.join(' / ') || '-')} | ${next} |${automation ? ` ${cell(stem)} | ${cell(spec?.ui_sites?.join(', ') || '-')} |` : ''}`,
+      `| ${cell(id)} | ${cell(file.split(path.sep).join('/'))} | ${verdict} | ${cell(details.join(' / ') || '-')} | ${next} |${automation ? ` ${cell(stem)} | ${cell(spec?.ui_sites?.join(', ') || '-')} |` : ''}`,
     );
+  }
+  if (!blocked && selected.length === 1 && selected[0].spec) {
+    const { id } = selected[0].spec;
+    if (start) caseTime(id, 'start', startedAt);
+    if (automation) caseTime(id, 'preflight');
   }
   if (blocked) {
     console.log(

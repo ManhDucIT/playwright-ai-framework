@@ -78,7 +78,7 @@ Steps:
   - Claude / Github Copilot: `/ingest-txt manual-cases/orders/create-order.txt`
   - CodeX: `$ingest-txt manual-cases/orders/create-order.txt`
 
-  It will automatically check if this manual test case is ingestable, report possible issue(s). If a valid case needs reformating, it will preserves the case's meantin and ask about missing information. When everything is fine, it directly normalise them into canonical spec, checking for validity of the spec .md file, then suggest next action.
+  The importer validates the selected paths and inputs before writing canonical specs. It reports missing expectations together so they can be addressed during analysis.
 
   The importer mirrors each feature folder in the output. For example, `manual-cases/orders/payment/checkout.txt` produces specs in `specs/local/orders/payment/`. Pass a folder such as `manual-cases/orders` to import every TXT file in that subtree.
 
@@ -111,7 +111,7 @@ What it does?
 - Immediately execute a dedicated review on canonical test specs to check for structural problems such as duplicate IDs; it does not perform the AI analysis itself.
 - Classify it as UI, API, or hybrid; assess whether it is automatable; identify ambiguous expectations, missing data, reusable code, and overlapping cases.
 - Update the spec with the findings. A case becomes analysis_status: ready only when questions are resolved and any partial automation scope is agreed. Otherwise, it is marked blocked. The workflow leaves the case’s status unchanged.
-- Report the verdict and ask for missing details where necessary.
+- Report the verdict. Complete cases need no confirmation. Group missing business requirements in one message and resolve technical choices from the project.
 - Suggest next action if everything is OK.
 
 A case is marked ready only when the analysis passes and there are no unresolved questions. Partial automation needs an agreed automation_scope; unresolved or non-automatable cases are marked blocked.<br><br>
@@ -120,8 +120,8 @@ A case is marked ready only when the analysis passes and there are no unresolved
 
 Send `automate` to any supported AI coding agent:
 
-- Claude / Github Copilot: `/analyze [TEST_CASE_ID]`
-- CodeX: `$analyze [TEST_CASE_ID]`
+- Claude / Github Copilot: `/automate [TEST_CASE_ID]`
+- CodeX: `$automate [TEST_CASE_ID]`
 
 What it does?
 
@@ -130,6 +130,21 @@ What it does?
 - **Explore and implement**: Inspects the configured application or API, reuses existing framework code where possible, and writes tests and supporting components. Each expected result must map to an assertion.
 - **Execute - Verify - Review**: Runs quality checks and each new test three times, captures evidence, and reviews the changes. Failed assertions are reported as possible product bugs, not weakened to make tests pass.
 - **Finish**: After all checks pass, updates the spec to status: automated, records automated_in, and produces a HTML run report.<br><br>
+
+### Timing and verifying one case
+
+In Codex, run `$analyze TC-APP-001`, review the result and then invoke `$automate TC-APP-001`. Claude Code and Copilot use the same names with a slash. The workflows handle the commands below.
+
+| Stage | What runs |
+| --- | --- |
+| Analysis | `npm run specs:scope -- analyze --start TC-APP-001` starts a new clock for a single selected spec. It lists existing tests and matching titles. |
+| Approval | `npm run specs:scope -- automate TC-APP-001` checks readiness without edits. The workflow records review before exploration. |
+| Verification | `npm run check -- --case TC-APP-001` runs the full gate and verifies the implemented case. For named sessions append the relevant setup files, e.g. `tests/setup/portal.setup.ts`. |
+| Completion | After review and a passing run, the workflow updates the spec and runs `npm run specs:validate -- --finish TC-APP-001`. |
+
+The 180-second target covers elapsed time from the analysis command to final validation, including AI work and pauses between commands. Import and initial skill loading happen before the clock starts. An overrun is reported separately from test correctness. Timing data stays in `reports/timing/<ID>.json`. Resume clarifications without restarting the timer.
+
+The independent checks run concurrently. TypeScript and ESLint reuse local caches. The selected application test starts after the static checks pass, while unit tests can finish in their own output directory. Each variant must pass three times with zero retries. The latest table is in `reports/index.html`. Individual attempts, including failures, remain under `reports/verification/<ID>/run-*/`. Running `npm run check` without arguments still runs the full local gate without application tests.
 
 ## More Advanced Setups:
 
