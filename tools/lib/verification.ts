@@ -1,32 +1,44 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { scanTestIds } from './coverage';
-import { automationBlockers, findSpecFile, ID_PATTERN, parseSpec, testPathStem } from './spec';
+import { automationBlockers, indexSpecs, ID_PATTERN, testPathStem } from './spec';
 import type { TestRun } from './run-report';
 
 function exactFile(file: string): string {
   return `(?:^|/)${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 }
 
-export function verificationPlan(id: string, setup: string[], root = '.') {
-  if (!ID_PATTERN.test(id))
-    throw new Error('Usage: npm run check -- --case <ID> [tests/setup/*.setup.ts ...]');
-  const file = findSpecFile(path.join(root, 'specs'), id);
-  if (!file) throw new Error(`Missing canonical spec for ${id}`);
-  const spec = parseSpec(fs.readFileSync(file, 'utf8'));
-  const blockers = automationBlockers(spec);
-  if (spec.status === 'draft') blockers.push('Review the spec before verification');
-  if (blockers.length) throw new Error(blockers.join('\n'));
-
-  const stem = testPathStem(path.relative(root, file), spec);
-  const test = scanTestIds(root, id).get(id);
-  const suite = stem.split('/')[1];
-  if (!test?.startsWith(`tests/${suite}/`)) throw new Error(`Missing [${id}] test in tests/${suite}/`);
-  const auth = test.endsWith('.auth.spec.ts');
-  if (auth && suite === 'api') throw new Error('API tests cannot use browser sessions.');
-  if (!auth && setup.length) throw new Error('Only .auth.spec.ts cases can select setup files.');
-  if (auth && spec.ui_sites?.length && !setup.length)
-    throw new Error('Specify the required site setup files.');
+export function verificationPlan(selection: string | string[], setup: string[], root = '.') {
+  const requested = new Set(typeof selection === 'string' ? [selection] : selection);
+  const ids = [...requested];
+  if (!ids.length || ids.some((id) => !ID_PATTERN.test(id)))
+    throw new Error('Usage: npm run check -- --case <ID...> [tests/setup/*.setup.ts ...]');
+  const specs = indexSpecs(path.join(root, 'specs'), requested);
+  const tests = scanTestIds(root, requested);
+  const files = new Set<string>();
+  const projects = new Set<string>();
+  for (const id of ids) {
+    const item = specs.get(id);
+    if (!item) throw new Error(`Missing canonical spec for ${id}`);
+    const { file, spec } = item;
+    const blockers = automationBlockers(spec);
+    if (spec.status === 'draft') blockers.push('Review the spec before verification');
+    if (blockers.length) throw new Error(`${id}: ${blockers.join('\n')}`);
+    const stem = testPathStem(path.relative(root, file), spec);
+    const test = tests.get(id);
+    const suite = stem.split('/')[1];
+    if (!test?.startsWith(`tests/${suite}/`)) throw new Error(`Missing [${id}] test in tests/${suite}/`);
+    const auth = test.endsWith('.auth.spec.ts');
+    if (auth && suite === 'api') throw new Error('API tests cannot use browser sessions.');
+    if (!auth && setup.length) throw new Error('Only .auth.spec.ts cases can select setup files.');
+    if (auth && spec.ui_sites?.length && !setup.length)
+      throw new Error('Specify the required site setup files.');
+    files.add(test);
+    projects.add((suite === 'ui' ? 'ui-chromium' : suite) + (auth ? '-auth' : ''));
+  }
+  if (projects.size !== 1) throw new Error('Group cases by Playwright project and session setup.');
+  const [project] = projects;
+  const auth = project.endsWith('-auth');
   for (const name of setup) {
     if (
       !/^tests\/setup\/[\w.-]+\.setup\.ts$/.test(name) ||
@@ -36,17 +48,16 @@ export function verificationPlan(id: string, setup: string[], root = '.') {
     }
   }
 
-  const project = (suite === 'ui' ? 'ui-chromium' : suite) + (auth ? '-auth' : '');
   return {
-    id,
+    ids,
+    tests,
     project,
-    test,
     setup: auth ? setup.map(exactFile) : undefined,
     args: [
-      exactFile(test),
+      ...[...files].map(exactFile),
       `--project=${project}`,
       '--grep',
-      `\\[${id}\\]`,
+      `\\[(?:${ids.join('|')})\\]`,
       '--repeat-each=3',
       '--retries=0',
       ...(auth ? ['--no-deps'] : []),

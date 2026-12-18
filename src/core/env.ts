@@ -1,17 +1,13 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { apiBaseUrl } from './api-target';
 import { uiBaseUrl } from './ui-targets';
 
 const positiveInt = z.coerce.number().int().positive().optional();
-const appUrl = z
-  .string()
-  .url()
-  .regex(/^https?:\/\//i, 'Use an HTTP or HTTPS URL')
-  .optional();
 
 const schema = z.object({
   UI_BASE_URL: uiBaseUrl.optional(),
-  API_BASE_URL: appUrl,
+  API_BASE_URL: apiBaseUrl.optional(),
   UI_TEST_ID_ATTRIBUTE: z.string().trim().min(1).optional(),
   UI_LOGIN_USERNAME: z.string().optional(),
   UI_LOGIN_PASSWORD: z.string().optional(),

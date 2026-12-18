@@ -11,7 +11,7 @@ description: 'The checklist an automated test must satisfy before it is consider
 - [ ] No locators in specs; locators follow `locator-strategy`; no sleeps; no hardcoded data/secrets
 - [ ] Imports only from `src/fixtures` in specs; new pages/flows/clients registered as fixtures
 - [ ] Data isolated and cleaned up; passes in parallel
-- [ ] `npm run check` green. The `-- --case <ID>` form includes the full gate and the three repetitions below in one invocation.
+- [ ] `npm run check` green. The `-- --case <ID> [<ID> ...]` form includes the full gate and three repetitions for every selected case in a compatible group.
 - [ ] `npx playwright test <file> --repeat-each=3` green. For `.auth.spec.ts`, prepare the sessions once with `npm run auth:prepare`, then repeat the test with `--no-deps`.
 - [ ] Passing state-changing UI tests include safe, full-viewport `Before` and `After` screenshots at meaningful checkpoints. Confirm both attachments in the run evidence. Read-only flows include a screenshot of the verified state.
 - [ ] Negative/edge expectations from the spec covered; for API: status + contract + negative path

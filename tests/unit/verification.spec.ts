@@ -111,3 +111,28 @@ test('three distinct passes are required for each variant with no retries', () =
   );
   expect(() => checkRepeats([{ ...runs[0], retry: 1 }, ...runs.slice(1)], 'C12', 'api')).toThrow(/retries/);
 });
+
+test('batch verification groups exact IDs and refuses mixed or unreviewed cases', ({}, info) => {
+  const root = info.outputPath('batch');
+  for (const id of ['C12', 'C123']) {
+    save(root, `specs/testrail/${id}-order.md`, renderSpec({ ...spec, id }));
+    save(
+      root,
+      `tests/ui/testrail/${id}-order.spec.ts`,
+      `test('[${id}] Order', meta('${id}'), async () => {});`,
+    );
+  }
+  const plan = verificationPlan(['C12', 'C123', 'C12'], [], root);
+  expect(plan.ids).toEqual(['C12', 'C123']);
+  const filter = new RegExp(plan.args[plan.args.indexOf('--grep') + 1]);
+  expect('[C12] Order').toMatch(filter);
+  expect('[C123] Order').toMatch(filter);
+  expect('[C1234] Order').not.toMatch(filter);
+  expect(plan.args).toContain('--repeat-each=3');
+  expect(plan.args).toContain('--retries=0');
+  save(root, 'specs/testrail/C44-order.md', renderSpec({ ...spec, id: 'C44', type: 'api' }));
+  save(root, 'tests/api/testrail/C44-order.spec.ts', "test('[C44] Order', meta('C44'), async () => {});");
+  expect(() => verificationPlan(['C12', 'C44'], [], root)).toThrow(/project/);
+  save(root, 'specs/testrail/C123-order.md', renderSpec({ ...spec, id: 'C123', status: 'draft' }));
+  expect(() => verificationPlan(plan.ids, [], root)).toThrow(/Review/);
+});

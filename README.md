@@ -78,7 +78,7 @@ Steps:
   - Claude / Github Copilot: `/ingest-txt manual-cases/orders/create-order.txt`
   - CodeX: `$ingest-txt manual-cases/orders/create-order.txt`
 
-  The importer validates the selected paths and inputs before writing canonical specs. It reports missing expectations together so they can be addressed during analysis.
+  The importer validates the selected paths and inputs, indexes matching specs once per import and skips byte-identical files. It reports missing expectations together so they can be addressed during analysis.
 
   The importer mirrors each feature folder in the output. For example, `manual-cases/orders/payment/checkout.txt` produces specs in `specs/local/orders/payment/`. Pass a folder such as `manual-cases/orders` to import every TXT file in that subtree.
 
@@ -137,14 +137,27 @@ In Codex, run `$analyze TC-APP-001`, review the result and then invoke `$automat
 
 | Stage | What runs |
 | --- | --- |
-| Analysis | `npm run specs:scope -- analyze --start TC-APP-001` starts a new clock for a single selected spec. It lists existing tests and matching titles. |
-| Approval | `npm run specs:scope -- automate TC-APP-001` checks readiness without edits. The workflow records review before exploration. |
+| Analysis | `npm run specs:scope -- analyze --start TC-APP-001` starts a new clock for a single selected spec. It lists existing tests, matching titles and candidate paths for reuse. |
+| Approval | `npm run specs:scope -- automate --review TC-APP-001` checks the whole selection and required targets, then records review for ready drafts. Omit `--review` for read-only preflight. |
+| Implementation | For a new single-page, public default-site case with role locators and open/click steps, the agent can pass the verified mapping on stdin to `npm run automate:write -- TC-APP-001`. Other cases use inline authoring. |
 | Verification | `npm run check -- --case TC-APP-001` runs the full gate and verifies the implemented case. For named sessions append the relevant setup files, e.g. `tests/setup/portal.setup.ts`. |
 | Completion | After review and a passing run, the workflow updates the spec and runs `npm run specs:validate -- --finish TC-APP-001`. |
 
-The 180-second target covers elapsed time from the analysis command to final validation, including AI work and pauses between commands. Import and initial skill loading happen before the clock starts. An overrun is reported separately from test correctness. Timing data stays in `reports/timing/<ID>.json`. Resume clarifications without restarting the timer.
+The 180-second target covers elapsed time from the analysis command to final validation, including AI work and pauses between commands. Import and initial skill loading happen before the clock starts. An overrun is reported separately from test correctness. Timing data stays in `reports/timing/<ID>.json`. Resume clarifications without restarting the timer. A completed run reports time through review approval, exploration and implementation, the final verification and closure. Earlier fixes and failed attempts count toward elapsed time before the final verification.
+
+Each successful `automate --review` starts a separate measurement for every eligible ID, even when analysis ran elsewhere. `automateToScriptMs` runs from startup of the Node preflight process through the test file save. It excludes chat routing, initial skill loading, npm startup and verification. Save supporting code first and the finished test last. The UI writer records the save immediately. For inline edits the first case check samples the test file modification time, so any edits before that check are included. Unchanged older tests have no measurement. Later verification attempts preserve the recorded time. For a batch all IDs share the same start, including time spent on earlier cases.
 
 The independent checks run concurrently. TypeScript and ESLint reuse local caches. The selected application test starts after the static checks pass, while unit tests can finish in their own output directory. Each variant must pass three times with zero retries. The latest table is in `reports/index.html`. Individual attempts, including failures, remain under `reports/verification/<ID>/run-*/`. Running `npm run check` without arguments still runs the full local gate without application tests.
+
+### Verifying a group
+
+After explicit automation approval and implementation, verify independent cases that use the same Playwright project and session setup together. For example, the following runs the full gate once and executes each selected case three times.
+
+```sh
+npm run check -- --case TC-APP-001 TC-APP-002 TC-APP-003
+```
+
+The command rejects mixed projects, missing tests, unresolved specs and drafts before launching tests. For named sessions append only the required setup paths. A group shares setup and a Playwright invocation. Every selected ID and variant must have three passing repetitions without retries. Each group keeps its evidence under `reports/verification/batch/run-*/`, with per-case metadata under `reports/verification/<ID>/runs.json`. The current HTML table includes the whole group. Use `npm run report:table -- <IDs...>` only to merge separate runs.
 
 ## More Advanced Setups:
 

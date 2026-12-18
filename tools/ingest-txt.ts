@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ID_PATTERN, findSpecFile, listFiles, parseSpec, writeSpec } from './lib/spec';
+import { ID_PATTERN, indexSpecs, listFiles, writeSpec } from './lib/spec';
 import {
   generatedCaseId,
   parseTxtCases,
@@ -11,12 +11,14 @@ import {
   requireManualCasePath,
 } from './lib/txt-parser';
 
-const manualRoot = path.resolve('manual-cases');
 const output = 'specs/local';
 
 function listInputFiles(input: string): string[] {
   const absolute = requireManualCaseLocation(input);
-  if (absolute === manualRoot || fs.statSync(absolute, { throwIfNoEntry: false })?.isDirectory()) {
+  if (
+    absolute === path.resolve('manual-cases') ||
+    fs.statSync(absolute, { throwIfNoEntry: false })?.isDirectory()
+  ) {
     return listFiles(absolute, '.txt');
   }
   const file = requireManualCasePath(input);
@@ -26,8 +28,10 @@ function listInputFiles(input: string): string[] {
   return [file];
 }
 
-function main(): void {
+export function ingestTxt(args: string[], log: (line: string) => void = console.log): void {
+  const manualRoot = path.resolve('manual-cases');
   const { values, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: { check: { type: 'boolean' }, force: { type: 'boolean' } },
   });
@@ -43,19 +47,30 @@ function main(): void {
     return { file, source, subdirectory };
   });
   const specsById = new Map<string, { source: string }>();
-  const legacySpecs = listFiles(output, '.md')
-    .map((file) => parseSpec(fs.readFileSync(file, 'utf8')))
-    .filter(({ source_ref }) => source_ref?.startsWith('manual-cases/local/') && !fs.existsSync(source_ref));
-
-  const imports = sources.flatMap(({ file, source, subdirectory }) => {
+  const inputs = sources.map(({ file, source, subdirectory }) => {
     const cases = parseTxtCases(fs.readFileSync(file, 'utf8'));
     if (!cases.length) throw new Error(`${source}: no cases found. Start each case with "# [ID:] Title".`);
+    return { source, subdirectory, cases };
+  });
+  const needsLegacy = inputs.some(({ cases, subdirectory }) => !subdirectory && cases.some((c) => !c.id));
+  const ids = new Set<string>();
+  for (const { source, cases } of inputs) {
+    cases.forEach((raw, i) => {
+      ids.add(raw.id ?? generatedCaseId(source, i));
+      if (!raw.id) ids.add(generatedCaseId(source, i, false));
+    });
+  }
+  const stored = indexSpecs(output, needsLegacy ? undefined : ids);
+  const legacySpecs = [...stored.values()]
+    .map((row) => row.spec)
+    .filter(({ source_ref }) => source_ref?.startsWith('manual-cases/local/') && !fs.existsSync(source_ref));
+
+  const imports = inputs.flatMap(({ source, subdirectory, cases }) => {
     return cases.map((raw, index) => {
       const spec = rawToSpec(raw, source, index);
-      if (!raw.id && !findSpecFile(output, spec.id)) {
+      if (!raw.id && !stored.has(spec.id)) {
         const oldId = generatedCaseId(source, index, false);
-        const older = findSpecFile(output, oldId);
-        const olderSpec = older && parseSpec(fs.readFileSync(older, 'utf8'));
+        const olderSpec = stored.get(oldId)?.spec;
         const matches = legacySpecs.filter(
           ({ id, source_ref }) =>
             source_ref &&
@@ -73,8 +88,7 @@ function main(): void {
       if (previous) throw new Error(`Duplicate case ID ${spec.id}: ${previous.source} and ${source}`);
       specsById.set(spec.id, { source });
 
-      const existingFile = findSpecFile(output, spec.id);
-      const existing = existingFile && parseSpec(fs.readFileSync(existingFile, 'utf8'));
+      const existing = stored.get(spec.id)?.spec;
       if (
         !values.force &&
         existing &&
@@ -92,8 +106,8 @@ function main(): void {
 
   if (values.check) {
     for (const { spec } of imports) {
-      console.log(`${spec.id}: ${spec.open_questions.length} open question(s)`);
-      for (const question of spec.open_questions) console.log(`- ${question}`);
+      log(`${spec.id}: ${spec.open_questions.length} open question(s)`);
+      for (const question of spec.open_questions) log(`- ${question}`);
     }
     return;
   }
@@ -101,23 +115,26 @@ function main(): void {
   let written = 0;
   let skipped = 0;
   for (const { spec, subdirectory } of imports) {
-    const result = writeSpec(output, spec, values.force, subdirectory);
+    const result = writeSpec(output, spec, values.force, subdirectory, stored);
     if (result.result === 'written') {
       written++;
       const flag = spec.open_questions.length ? `  (${spec.open_questions.length} open question(s))` : '';
-      console.log(`+ ${spec.id}  -> ${result.file}${flag}`);
-      for (const question of spec.open_questions) console.log(`- ${question}`);
+      log(`+ ${spec.id}  -> ${result.file}${flag}`);
+      for (const question of spec.open_questions) log(`- ${question}`);
     } else {
       skipped++;
-      console.log(`= ${spec.id}  kept (already reviewed/automated): ${result.file}`);
+      const reason = result.result === 'unchanged' ? 'unchanged' : 'already reviewed/automated';
+      log(`= ${spec.id}  kept (${reason}): ${result.file}`);
+      if (result.result === 'unchanged') for (const question of spec.open_questions) log(`- ${question}`);
     }
   }
-  console.log(`\nDone: ${written} written, ${skipped} kept. Next: run "analyze".`);
+  log(`\nDone: ${written} written, ${skipped} kept. Next: run "analyze".`);
 }
 
-try {
-  main();
-} catch (error) {
-  console.error((error as Error).message);
-  process.exitCode = 1;
-}
+if (require.main === module)
+  try {
+    ingestTxt(process.argv.slice(2));
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  }

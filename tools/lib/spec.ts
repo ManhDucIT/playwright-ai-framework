@@ -114,28 +114,50 @@ export function parseSpec(markdown: string): CanonicalSpec {
 }
 
 export function listFiles(dir: string, ext: string): string[] {
-  if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'node_modules') continue;
-      out.push(...listFiles(full, ext));
-    } else if (entry.isFile() && entry.name.endsWith(ext)) out.push(full);
+  function walk(folder: string): void {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') walk(path.join(folder, entry.name));
+      } else if (entry.isFile() && entry.name.endsWith(ext)) out.push(path.join(folder, entry.name));
+    }
   }
+  if (fs.existsSync(dir)) walk(dir);
   return out.sort();
 }
 
-export function findSpecFile(dir: string, id: string): string | undefined {
-  return listFiles(dir, '.md').find((f) => {
-    const name = path.basename(f);
-    return (
-      (name.startsWith(`${id}-`) || name === `${id}.md`) && parseSpec(fs.readFileSync(f, 'utf8')).id === id
-    );
-  });
+export function matchesFilename(file: string, id: string): boolean {
+  const name = path.basename(file);
+  return name === `${id}.md` || name.startsWith(`${id}-`);
 }
 
-export type WriteResult = 'written' | 'skipped-reviewed';
+export function findSpecFile(dir: string, id: string): string | undefined {
+  return listFiles(dir, '.md').find(
+    (file) => matchesFilename(file, id) && parseSpec(fs.readFileSync(file, 'utf8')).id === id,
+  );
+}
+
+// A snapshot for one import only. Explicit IDs can skip unrelated files, including their YAML.
+export function indexSpecs(dir: string, ids?: ReadonlySet<string>) {
+  const index = new Map<string, { file: string; spec: CanonicalSpec; content: string }>();
+  for (const file of listFiles(dir, '.md')) {
+    if (ids) {
+      const name = path.basename(file, '.md');
+      // A local ID can itself contain '-' and share a prefix with another ID.
+      const parts = name.split('-');
+      if (!parts.some((_, i) => ids.has(parts.slice(0, i + 1).join('-')))) continue;
+    }
+    const content = fs.readFileSync(file, 'utf8');
+    const spec = parseSpec(content);
+    if (ids && !ids.has(spec.id)) continue;
+    if (!matchesFilename(file, spec.id)) throw new Error(`Filename does not match ${spec.id}: ${file}`);
+    if (index.has(spec.id)) throw new Error(`Duplicate case ID ${spec.id} under ${dir}`);
+    index.set(spec.id, { file, spec, content });
+  }
+  return index;
+}
+
+export type WriteResult = 'written' | 'skipped-reviewed' | 'unchanged';
 
 export function isPathInside(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
@@ -161,17 +183,27 @@ export function writeSpec(
   spec: CanonicalSpec,
   force = false,
   subdirectory?: string,
+  index?: ReturnType<typeof indexSpecs>,
 ): { result: WriteResult; file: string } {
   if (!ID_PATTERN.test(spec.id)) throw new Error(`Invalid spec ID: ${spec.id}`);
-  const existing = findSpecFile(dir, spec.id);
-  if (existing && !force) {
-    const status = parseSpec(fs.readFileSync(existing, 'utf8')).status;
-    if (status !== 'draft') return { result: 'skipped-reviewed', file: existing };
+  const cached = index?.get(spec.id);
+  const existing = index ? cached?.file : findSpecFile(dir, spec.id);
+  if (existing && !isPathInside(dir, existing)) throw new Error(`Spec must be under ${dir}`);
+  const previous = existing ? fs.readFileSync(existing, 'utf8') : undefined;
+  if (existing && previous !== undefined && !force) {
+    // Recheck the current file before overwriting a draft in a long import.
+    const current = cached?.content === previous ? cached.spec : parseSpec(previous);
+    if (current.id !== spec.id) throw new Error(`Case ID changed in ${existing}`);
+    if (current.status !== 'draft') return { result: 'skipped-reviewed', file: existing };
   }
   const destination =
     subdirectory === undefined && existing ? path.dirname(existing) : path.join(dir, subdirectory ?? '');
   if (!isPathInside(dir, destination)) throw new Error(`Spec destination must be under ${dir}`);
 
+  const content = renderSpec(spec);
+  if (existing && destination === path.dirname(existing) && previous === content) {
+    return { result: 'unchanged', file: existing };
+  }
   const title = spec.title.normalize('NFD').replace(/\p{M}/gu, '').replace(/[Đđ]/g, 'd');
   const file = path.join(destination, existing ? path.basename(existing) : `${spec.id}-${slugify(title)}.md`);
   fs.mkdirSync(dir, { recursive: true });
@@ -185,7 +217,8 @@ export function writeSpec(
     if (fs.existsSync(file)) throw new Error(`Spec destination already exists: ${file}`);
     fs.renameSync(existing, file);
   }
-  fs.writeFileSync(file, renderSpec(spec), { flag: existing ? 'w' : 'wx' });
+  if (content !== previous) fs.writeFileSync(file, content, { flag: existing ? 'w' : 'wx' });
+  index?.set(spec.id, { file, spec, content });
   return { result: 'written', file };
 }
 

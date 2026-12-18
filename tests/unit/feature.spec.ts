@@ -125,12 +125,7 @@ test('publishes valid TXT for ingestion and preserves QA edits on rerun', () => 
   const run = (tool: string, ...args: string[]) =>
     execFileSync(
       process.execPath,
-      [
-        '--import',
-        path.join(workspace, 'node_modules/tsx/dist/loader.mjs'),
-        path.join(workspace, 'tools', tool + '.ts'),
-        ...args,
-      ],
+      ['--require', require.resolve('tsx/cjs'), path.join(workspace, 'tools', tool + '.ts'), ...args],
       { cwd: tmp, encoding: 'utf8', stdio: 'pipe' },
     );
 

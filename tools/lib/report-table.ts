@@ -13,6 +13,10 @@ export function writeReportTable(ids: string[]): void {
     const report = JSON.parse(fs.readFileSync(filename, 'utf8')) as RunReport;
     return { ...report, runs: report.runs.filter((run) => run.caseId === id) };
   });
+  publishReports(reports);
+}
+
+export function publishReports(reports: RunReport[]): void {
   if (!reports.some(({ runs }) => runs.length)) throw new Error('No case runs to display.');
   const directory = 'reports';
   const output = path.join(directory, 'index.html');

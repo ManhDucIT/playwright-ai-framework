@@ -1,25 +1,46 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { recordScriptWrite } from '../../tools/lib/case-time';
+import { specsScope } from '../../tools/specs-scope';
+import { ingestTxt } from '../../tools/ingest-txt';
 import { expect, test } from '@playwright/test';
 import { generatedCaseId } from '../../tools/lib/txt-parser';
 import { type CanonicalSpec, parseSpec, renderSpec } from '../../tools/lib/spec';
 
 const projectRoot = process.cwd();
 const testEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => key !== 'UI_BASE_URL' && !key.startsWith('UI_BASE_URL_')),
+  Object.entries(process.env).filter(
+    ([key]) => key !== 'API_BASE_URL' && key !== 'UI_BASE_URL' && !key.startsWith('UI_BASE_URL_'),
+  ),
 );
 
 function runTool(cwd: string, tool: string, ...args: string[]) {
+  // Keep actual process boundaries for environment loading, timing and CLI smoke tests.
+  // Purely local synchronous calls can share the worker's loaded TS modules.
+  if (
+    (tool === 'ingest-txt' || tool === 'specs-scope') &&
+    !fs.existsSync(path.join(cwd, '.env')) &&
+    !args.includes('--start') &&
+    !fs.existsSync(path.join(cwd, 'reports/timing')) &&
+    !args.includes('--check')
+  ) {
+    const lines: string[] = [];
+    const log = (line: string) => lines.push(line);
+    const previous = process.cwd();
+    try {
+      process.chdir(cwd);
+      const status = tool === 'specs-scope' ? specsScope(args, log) : (ingestTxt(args, log) ?? 0);
+      return { status, stdout: lines.join('\n'), text: lines.join('\n') };
+    } catch (error) {
+      return { status: 1, stdout: lines.join('\n'), text: (error as Error).message };
+    } finally {
+      process.chdir(previous);
+    }
+  }
   const result = spawnSync(
     process.execPath,
-    [
-      '--import',
-      pathToFileURL(require.resolve('tsx')).href,
-      path.join(projectRoot, 'tools', `${tool}.ts`),
-      ...args,
-    ],
+    ['--require', require.resolve('tsx/cjs'), path.join(projectRoot, 'tools', `${tool}.ts`), ...args],
     { cwd, encoding: 'utf8', env: testEnv },
   );
   if (result.error) throw result.error;
@@ -272,8 +293,8 @@ test('the UI resolver and Playwright use the same default URL from .env', ({}, i
   const lookup = spawnSync(
     process.execPath,
     [
-      '--import',
-      pathToFileURL(require.resolve('tsx')).href,
+      '--require',
+      require.resolve('tsx/cjs'),
       '-e',
       'console.log(require(process.argv[1]).requireBaseUrl("UI_BASE_URL"));',
       path.join(projectRoot, 'src/core/env.ts'),
@@ -292,7 +313,10 @@ test('single-case timing includes pauses, preserves read-only preflight and flag
   save(cwd, file, renderSpec(example));
   save(cwd, 'specs/local/TC-AUTH-002-login.md', renderSpec({ ...example, id: 'TC-AUTH-002' }));
   save(cwd, implementation, "test('[TC-AUTH-001] Sign in', meta('TC-AUTH-001'), async () => {});");
+  save(cwd, 'src/ui/pages/login.page.ts', '// implementation details');
   const analysis = runTool(cwd, 'specs-scope', 'analyze', '--start', example.id);
+  expect(analysis.stdout).toContain('login.page.ts');
+  expect(analysis.stdout).not.toContain('implementation details');
   expect(analysis.stdout).toContain('Same title: TC-AUTH-002');
   expect(analysis.stdout).toContain(implementation);
   expect(fs.existsSync(path.join(cwd, clock))).toBe(true);
@@ -306,4 +330,88 @@ test('single-case timing includes pauses, preserves read-only preflight and flag
   expect(finish.status).toBe(0);
   expect(finish.stdout).toContain('OVER BUDGET');
   expect(JSON.parse(fs.readFileSync(path.join(cwd, clock), 'utf8')).elapsedMs).toBeGreaterThan(180000);
+});
+
+test('review preflights all drafts and preserves YAML comments, extra fields and CRLF', ({}, info) => {
+  const cwd = info.outputPath('review');
+  const file = 'specs/local/TC-AUTH-001-login.md';
+  const other = 'specs/local/TC-AUTH-002-other.md';
+  const original = renderSpec(example)
+    .replace('status: draft', "status: 'draft' # keep\ncustom: untouched")
+    .replaceAll('\n', '\r\n');
+  save(cwd, file, original);
+  save(cwd, other, renderSpec({ ...example, id: 'TC-AUTH-002', analysis_status: 'blocked' }));
+  save(cwd, '.env', 'UI_BASE_URL=https://example.test/');
+  const review = () => runTool(cwd, 'specs-scope', 'automate', '--review', 'specs/local');
+  expect(review().status).toBe(1);
+  expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(original);
+  const approved = renderSpec({ ...example, id: 'TC-AUTH-002', status: 'automated' });
+  save(cwd, other, approved);
+  expect(review().status).toBe(0);
+  expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(original.replace("'draft'", 'reviewed'));
+  expect(fs.readFileSync(path.join(cwd, other), 'utf8')).toBe(approved);
+});
+
+test('review requires configured targets for both sides of a hybrid case', ({}, info) => {
+  const cwd = info.outputPath('hybrid');
+  const file = 'specs/local/TC-AUTH-001-login.md';
+  const md = renderSpec({ ...example, type: 'hybrid' });
+  save(cwd, file, md);
+  save(cwd, '.env', 'UI_BASE_URL=https://example.test/\nAPI_BASE_URL=invalid');
+  const result = runTool(cwd, 'specs-scope', 'automate', '--review', example.id);
+  expect(result.status).toBe(1);
+  expect(result.text).toContain('Invalid API_BASE_URL');
+  expect(fs.readFileSync(path.join(cwd, file), 'utf8')).toBe(md);
+});
+
+test('reimport keeps unchanged files intact and handles IDs sharing prefixes', ({}, info) => {
+  const cwd = info.outputPath('repeat');
+  const source = 'manual-cases/auth.txt';
+  const first = 'specs/local/TC-AUTH-001-login.md';
+  const second = 'specs/local/TC-AUTH-001-2-login-again.md';
+  const txt =
+    '# TC-AUTH-001: Login\nSteps:\n1. Enter => Home\n# TC-AUTH-001-2: Login again\nSteps:\n1. Enter => Welcome\n';
+  save(cwd, source, txt);
+  expect(runTool(cwd, 'ingest-txt', source).status).toBe(0);
+  const unchanged = path.join(cwd, first);
+  fs.utimesSync(unchanged, 100, 100);
+  save(cwd, source, txt.replace('Welcome', 'Dashboard'));
+  const result = runTool(cwd, 'ingest-txt', source);
+  expect(result.status).toBe(0);
+  expect(result.text).toContain('1 written, 1 kept');
+  expect(fs.statSync(unchanged).mtimeMs).toBe(100000);
+  expect(parseSpec(fs.readFileSync(path.join(cwd, second), 'utf8')).steps[0].expected).toBe('Dashboard');
+});
+
+test('automate records the first script save without analysis timing, excluding verification and later fixes', ({}, info) => {
+  const root = info.outputPath('clock');
+  const specPath = 'specs/local/TC-AUTH-001-login.md';
+  const script = 'tests/ui/local/TC-AUTH-001-login.spec.ts';
+  const timing = path.join(root, 'reports/timing', example.id + '.json');
+  save(root, specPath, renderSpec(example));
+  save(root, '.env', 'UI_BASE_URL=https://example.test/');
+  expect(runTool(root, 'specs-scope', 'automate', '--review', example.id).status).toBe(0);
+  const initial = JSON.parse(fs.readFileSync(timing, 'utf8'));
+  expect(initial.automateStartedAt).toBeLessThanOrEqual(initial.reviewedAt);
+  save(root, script, '');
+  const filename = path.join(root, script);
+  const previous = process.cwd();
+  try {
+    process.chdir(root);
+    fs.utimesSync(filename, 1, 1);
+    recordScriptWrite(example.id, script);
+    expect(JSON.parse(fs.readFileSync(timing, 'utf8')).scriptWrittenAt).toBeUndefined();
+    const start = Date.now() - 100000;
+    fs.writeFileSync(
+      timing,
+      JSON.stringify({ startedAt: start - 1000, automateStartedAt: start, reviewedAt: start + 1000 }),
+    );
+    fs.utimesSync(filename, 1, (start + 5000) / 1000);
+    recordScriptWrite(example.id, script);
+    fs.utimesSync(filename, 1, (start + 9000) / 1000);
+    recordScriptWrite(example.id, script);
+    expect(JSON.parse(fs.readFileSync(timing, 'utf8')).automateToScriptMs).toBe(5000);
+  } finally {
+    process.chdir(previous);
+  }
 });

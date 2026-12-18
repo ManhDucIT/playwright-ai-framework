@@ -14,9 +14,10 @@ Each clone configures its targets in `.env` or process variables. UI uses `UI_BA
 | Task                       | Command                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------- |
 | Run all UI+API tests       | `npm test` (`test:ui`, `test:api`, `test:smoke`)                                            |
+| Write a new public UI case after review and live exploration | `npm run automate:write -- <ID>` with verified JSON on stdin (see automate workflow) |
 | Run one test               | `npx playwright test -g "TC-APP-001"`                                                       |
 | Full local quality gate    | `npm run check` (tsc + eslint + conventions + spec validation + ai sync check + unit tests) |
-| Verify one reviewed case   | `npm run check -- --case TC-APP-001` (full gate, 3 repetitions, evidence and report)          |
+| Verify reviewed cases      | `npm run check -- --case TC-APP-001 [TC-APP-002 ...]` (same project and session setup)        |
 | Convert local txt to specs | `npm run ingest:txt -- [manual-cases/<name>.txt]`                                           |
 | Create a local TXT template | `npm run case:template -- [filename]`                                                     |
 | Pull from TestRail         | `npm run testrail:pull -- --project <id> --suite <id>`                                      |
@@ -46,7 +47,7 @@ Fixtures (`src/fixtures/index.ts`) wire everything together. Data comes from `sr
 ## AI behaviour rules (important)
 
 - **Never guess expected results.** If a manual case is ambiguous or incomplete, add it to `open_questions` in the spec and ask the human. Do not automate a spec with unresolved `open_questions`. Resolve implementation choices from the project. Ask only about missing business requirements and group related questions in one message.
-- **Gate manual-case automation before any work.** `analyze` records answers and `analysis_status: ready` for cases that pass analysis. `automate` checks the whole selected ID list or folder and starts only if all selected specs pass. Keep analysis a separate user-invoked workflow. Record `status: reviewed` before exploring ready drafts.
+- **Gate manual-case automation before any work.** `analyze` records answers and `analysis_status: ready` for cases that pass analysis. `automate` checks the whole selected ID list or folder and starts only if all selected specs pass. Keep analysis a separate user-invoked workflow. Record `status: reviewed` before exploring ready drafts. The explicit `automate` workflow uses `specs:scope -- automate --review` for this. Without `--review`, preflight stays read-only.
 - **Never go TestRail/txt -> spec.ts directly.** Always pass through `specs/<source>/<ID>-*.md` (canonical format, see skill `canonical-spec-format`).
 - Reuse before creating: search existing page objects, flows, fixtures and factories first.
 - When a freshly written test fails against the real app, you may fix locators/waits/data. If an **assertion** fails, report a _possible product bug_ with evidence; do not change the assertion to match the bug.
